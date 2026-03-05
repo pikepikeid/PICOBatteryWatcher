@@ -1,0 +1,2 @@
+# PICOBatteryWatcher
+PICO Connectのログを見てXSOverlayにバッテリー残量を通知するやつ
