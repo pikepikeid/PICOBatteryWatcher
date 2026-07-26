@@ -129,6 +129,13 @@ namespace PicoBatteryWatcher
                             checkBox1.Checked = b;
                         }
                     }
+                    else if (string.Equals(key, "windows_notify", StringComparison.OrdinalIgnoreCase))
+                    {
+                        if (bool.TryParse(val, out var b))
+                            checkBox2.Checked = b;
+                        else
+                            checkBox2.Checked = false;
+                    }
                 }
             }
             catch
@@ -154,6 +161,8 @@ namespace PicoBatteryWatcher
                 sb.AppendLine($"alert_k={((int)numAlert_k.Value)}");
                 sb.AppendLine("# 起動時自動開始 (true / false)");
                 sb.AppendLine($"auto_start={checkBox1.Checked}");
+                sb.AppendLine("# Windows通知 (true / false)");
+                sb.AppendLine($"windows_notify={checkBox2.Checked}");
 
                 File.WriteAllText(configFilePath, sb.ToString());
             }
@@ -232,18 +241,33 @@ namespace PicoBatteryWatcher
             }
         }
         // XSOverlayの起動を待機するモードを開始
-        private void StartWaitingMode()
+        private async void StartWaitingMode()
         {
             waiting = true;
             monitoring = false;
 
             btnToggle.Text = "待機中止";
 
-            lblStatus.Text = "XSOverlay待機中";
-            lblStatus.ForeColor = Color.FromArgb(82, 137, 247);
+            if (checkBox2.Checked)
+            {
+                // Windows通知モード
+                lblStatus.Text = "Windows通知モード";
+                lblStatus.ForeColor = Color.FromArgb(97, 210, 112);
 
-            overlayTimer.Stop();
-            overlayTimer.Start();
+                // Windows通知モードでは XSOverlay を待つ必要がないのでタイマー停止
+                overlayTimer.Stop();
+
+                // 監視開始
+                await StartMonitoringAsync();
+            }
+            else
+            {
+                lblStatus.Text = "XSOverlay待機中";
+                lblStatus.ForeColor = Color.FromArgb(82, 137, 247);
+
+                overlayTimer.Stop();
+                overlayTimer.Start();
+            }
         }
         //  XSOverlayの起動待機モードを停止
         private void StopWaitingMode()
@@ -287,7 +311,7 @@ namespace PicoBatteryWatcher
                 isChecking = false;
             }
         }
-        
+
         // XSOverlayの起動後、10秒待ってから監視を開始する（通知を見逃すことがあるので）
         private async void OverlayTimer_Tick(object? sender, EventArgs e)
         {
@@ -306,7 +330,7 @@ namespace PicoBatteryWatcher
                 await StartMonitoringAsync();
             }
         }
-        
+
         // 監視開始処理
         private async Task StartMonitoringAsync()
         {
@@ -316,11 +340,14 @@ namespace PicoBatteryWatcher
             overlayTimer?.Stop();
             // 設定保存
             try { SaveConfig(); } catch { }
-            // XSOverlayへの接続を確立する
-            if (!await TryConnectAsync())
+            if (!checkBox2.Checked)
             {
-                await StopMonitoringAsync();
-                return;
+                // XSOverlayへの接続を確立する
+                if (!await TryConnectAsync())
+                {
+                    await StopMonitoringAsync();
+                    return;
+                }
             }
             // コントローラー監視状態リセット
             leftAlertSent = false;
@@ -362,7 +389,7 @@ namespace PicoBatteryWatcher
 
                     string message = string.Join(Environment.NewLine, lines);
 
-                    await SendNotification(message);
+                    await Notify(message);
                 }
             }
             catch (Exception ex)
@@ -378,6 +405,7 @@ namespace PicoBatteryWatcher
             numAlert.Enabled = false;
             numAlert_k.Enabled = false;
             checkBox1.Enabled = false;
+            checkBox2.Enabled = false;
 
             btnToggle.Text = "監視停止";
             btnToggle.BackColor = Color.FromArgb(237, 141, 59);
@@ -418,7 +446,7 @@ namespace PicoBatteryWatcher
             numAlert.Enabled = true;
             numAlert_k.Enabled = true;
             checkBox1.Enabled = true;
-
+            checkBox2.Enabled = true;
             btnToggle.Text = "監視開始";
             btnToggle.BackColor = Color.FromArgb(82, 137, 247);
             lblStatus.Text = "監視停止中";
@@ -442,6 +470,11 @@ namespace PicoBatteryWatcher
                 return;
             }
             // ここから監視開始処理
+            if (checkBox2.Checked)
+            {
+                await StartMonitoringAsync();
+                return;
+            }
             bool connected = await TryConnectAsync();
 
             if (connected)
@@ -502,18 +535,18 @@ namespace PicoBatteryWatcher
             // コントローラーの通知はまとめて行う
             if (notifyLeft && notifyRight)
             {
-                await SendNotificationWarning(
-                    $"⚠ コントローラー電池残量低下 L:{leftValue}% R:{rightValue}%");
+                await Notify(
+                    $"⚠ コントローラー電池残量低下 L:{leftValue}% R:{rightValue}%", warning: true);
             }
             else if (notifyLeft)
             {
-                await SendNotificationWarning(
-                    $"⚠ 左コントローラー電池残量低下 L:{leftValue}%");
+                await Notify(
+                    $"⚠ 左コントローラー電池残量低下 L:{leftValue}%", warning: true);
             }
             else if (notifyRight)
             {
-                await SendNotificationWarning(
-                    $"⚠ 右コントローラー電池残量低下 R:{rightValue}%");
+                await Notify(
+                    $"⚠ 右コントローラー電池残量低下 R:{rightValue}%", warning: true);
             }
         }
         // PICO Connectのログから最新のバッテリー残量イベントを読み取り、取得できない場合はnullを返す
@@ -608,7 +641,7 @@ namespace PicoBatteryWatcher
 
             if (lastNotifiedBattery == null)
             {
-                // 初回は必ず通知して基準を設定する
+                // 基準を設定する
                 lastNotifiedBattery = battery;
                 lastBattery = battery;
             }
@@ -624,7 +657,7 @@ namespace PicoBatteryWatcher
                 {
                     // 前回通知した値から step 以上減少していたら通知する
                     Console.WriteLine($"Step notify condition met: previousNotified={lastNotifiedBattery}, current={battery}, step={step}");
-                    await SendNotification($"PICO バッテリー: {battery}%");
+                    await Notify($"PICO バッテリー: {battery}%");
                     lastNotifiedBattery = battery;
                 }
             }
@@ -636,7 +669,7 @@ namespace PicoBatteryWatcher
             {
                 alertSent = true;
                 Console.WriteLine($"Alert notify condition met: previous={previousObservation}, current={battery}, alertLevel={alertLevel}");
-                await SendNotificationWarning($"⚠ PICO バッテリー残量低下 {battery}%");
+                await Notify($"⚠ PICO バッテリー残量低下 {battery}%", warning: true);
                 // アラートも通知として記録する
                 lastNotifiedBattery = battery;
             }
@@ -781,6 +814,7 @@ namespace PicoBatteryWatcher
                 _sendLock.Release();
             }
         }
+
         // フォームが閉じられるときにタイマーを停止し、設定を保存する
         private void MainForm_FormClosing(object? sender, FormClosingEventArgs e)
         {
@@ -791,6 +825,79 @@ namespace PicoBatteryWatcher
                 SaveConfig();
             }
             catch { }
+            notifyIcon1.Visible = false;
+            notifyIcon1.Dispose();
+        }
+
+        // Windowsに通知を送る
+        private void SendWindowsNotification(string title, string message)
+        {
+            notifyIcon1.BalloonTipTitle = title;
+            notifyIcon1.BalloonTipText = message;
+            notifyIcon1.ShowBalloonTip(3000);
+        }
+        // 通知の分岐用
+        private async Task Notify(string message, bool warning = false)
+        {
+            bool windowsNotify = checkBox2.Checked;
+            bool xsConnected = (ws != null && ws.State == WebSocketState.Open);
+
+            // Windows通知がON → XSOverlayには送らず Windowsのみ
+            if (windowsNotify)
+            {
+                SendWindowsNotification("PICO Battery Watcher", message);
+                return;
+            }
+
+            // Windows通知OFF & XSOverlay接続 → XSOverlayへ送る
+            if (!windowsNotify && xsConnected)
+            {
+                if (warning)
+                    await SendNotificationWarning(message);
+                else
+                    await SendNotification(message);
+
+                return;
+            }
+
+            // Windows通知OFF & XSOverlay未接続 → 何もしない
+        }
+
+
+        private void tableLayoutPanel4_Paint(object sender, PaintEventArgs e)
+        {
+
+        }
+
+        private async void checkBox2_CheckedChanged(object sender, EventArgs e)
+        {
+            // 監視中は切り替え不可（安全のため）
+            if (monitoring)
+                return;
+
+            // Windows通知モードに切り替えた場合
+            if (checkBox2.Checked)
+            {
+                // すでに XSOverlay待機中なら Windows通知モードへ切り替える
+                if (waiting)
+                {
+                    lblStatus.Text = "Windows通知モード";
+                    lblStatus.ForeColor = Color.FromArgb(97, 210, 112);
+                    overlayTimer.Stop(); // XSOverlay待機を停止
+                    await StartMonitoringAsync(); // Windows通知モードで監視開始
+                }
+            }
+            else
+            {
+                // Windows通知モード → XSOverlay待機モードへ戻す
+                if (waiting)
+                {
+                    lblStatus.Text = "XSOverlay待機中";
+                    lblStatus.ForeColor = Color.FromArgb(82, 137, 247);
+                    overlayTimer.Stop();
+                    overlayTimer.Start(); // XSOverlay待機を再開
+                }
+            }
         }
     }
 }
