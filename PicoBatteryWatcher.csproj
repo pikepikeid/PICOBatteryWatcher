@@ -19,7 +19,7 @@
     <PublishReadyToRun>true</PublishReadyToRun>
     <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
     <ApplicationIcon>pico_battery_watcher.ico</ApplicationIcon>
-    <FileVersion>1.0.0</FileVersion>
+    <FileVersion>1.1.0</FileVersion>
     <Copyright>pikepikeid</Copyright>
     <Authors>pikepikeid</Authors>
     <Company>pikegadge.com</Company>

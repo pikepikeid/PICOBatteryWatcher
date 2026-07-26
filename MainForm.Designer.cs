@@ -48,7 +48,9 @@
             tableLayoutPanel3 = new TableLayoutPanel();
             tableLayoutPanel4 = new TableLayoutPanel();
             label5 = new Label();
+            checkBox2 = new CheckBox();
             tableLayoutPanel5 = new TableLayoutPanel();
+            notifyIcon1 = new NotifyIcon(components);
             ((System.ComponentModel.ISupportInitialize)numInterval).BeginInit();
             ((System.ComponentModel.ISupportInitialize)numStep).BeginInit();
             ((System.ComponentModel.ISupportInitialize)numAlert).BeginInit();
@@ -326,6 +328,7 @@
             tableLayoutPanel4.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 40F));
             tableLayoutPanel4.Controls.Add(label5, 1, 0);
             tableLayoutPanel4.Controls.Add(lblStatus, 2, 0);
+            tableLayoutPanel4.Controls.Add(checkBox2, 0, 0);
             tableLayoutPanel4.Location = new Point(0, 153);
             tableLayoutPanel4.Margin = new Padding(0);
             tableLayoutPanel4.Name = "tableLayoutPanel4";
@@ -333,6 +336,7 @@
             tableLayoutPanel4.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
             tableLayoutPanel4.Size = new Size(450, 35);
             tableLayoutPanel4.TabIndex = 2;
+            tableLayoutPanel4.Paint += tableLayoutPanel4_Paint;
             // 
             // label5
             // 
@@ -345,6 +349,21 @@
             label5.Size = new Size(59, 20);
             label5.TabIndex = 2;
             label5.Text = "状態:";
+            // 
+            // checkBox2
+            // 
+            checkBox2.Anchor = AnchorStyles.None;
+            checkBox2.AutoSize = true;
+            checkBox2.BackColor = Color.Transparent;
+            checkBox2.Font = new Font("BIZ UDゴシック", 12F, FontStyle.Regular, GraphicsUnit.Point, 128);
+            checkBox2.Location = new Point(20, 7);
+            checkBox2.Margin = new Padding(3, 3, 3, 0);
+            checkBox2.Name = "checkBox2";
+            checkBox2.Size = new Size(161, 24);
+            checkBox2.TabIndex = 3;
+            checkBox2.Text = "Windowsで通知";
+            checkBox2.UseVisualStyleBackColor = false;
+            checkBox2.CheckedChanged += checkBox2_CheckedChanged;
             // 
             // tableLayoutPanel5
             // 
@@ -362,6 +381,13 @@
             tableLayoutPanel5.RowStyles.Add(new RowStyle(SizeType.Percent, 60F));
             tableLayoutPanel5.Size = new Size(520, 512);
             tableLayoutPanel5.TabIndex = 14;
+            // 
+            // notifyIcon1
+            // 
+            notifyIcon1.BalloonTipTitle = "PICO Battery Watcher";
+            notifyIcon1.Icon = (Icon)resources.GetObject("notifyIcon1.Icon");
+            notifyIcon1.Text = "PICO Battery Watcher";
+            notifyIcon1.Visible = true;
             // 
             // MainForm
             // 
@@ -416,5 +442,7 @@
         private Label lblStatus;
         private Label label5;
         private TableLayoutPanel tableLayoutPanel5;
+        private CheckBox checkBox2;
+        private NotifyIcon notifyIcon1;
     }
 }
